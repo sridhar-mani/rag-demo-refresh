@@ -93,6 +93,9 @@ services:
       LLM_BASE_URL: ${COMPOSE_LLM_BASE_URL:-http://llm:8080/v1}
       LLM_API_KEY: ${COMPOSE_LLM_API_KEY:-}
       LLM_MODEL: ${COMPOSE_LLM_MODEL:-qwen3-4b-instruct}
+      # Always-on safety net: if the primary model errors or is rate-limited, answer with the bundled local model.
+      LLM_FALLBACK_BASE_URL: http://llm:8080/v1
+      LLM_FALLBACK_MODEL: qwen3-4b-instruct
       EMBEDDINGS_URL: http://embeddings:8080/v1
       EMBEDDINGS_MODEL: Qwen3-Embedding-0.6B
       # Optional PaddleOCR-VL server for scanned pages, e.g. http://paddleocr:8080/v1

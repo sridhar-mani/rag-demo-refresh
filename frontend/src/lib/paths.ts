@@ -15,8 +15,10 @@ export const API_PATHS = {
     byId: (id: string) => `/chunks/${encodeURIComponent(id)}`,
     revert: (id: string) => `/chunks/${encodeURIComponent(id)}/revert`,
   },
-  chat: {
-    root: "/chat",
+  sessions: {
+    root: "/sessions",
+    byId: (id: string) => `/sessions/${encodeURIComponent(id)}`,
+    messages: (id: string) => `/sessions/${encodeURIComponent(id)}/messages`,
   },
 } as const;
 
@@ -26,4 +28,5 @@ export const ROUTES = {
   login: "/login",
   signup: "/signup",
   chat: "/chat",
+  session: (id: string) => `/chat/${encodeURIComponent(id)}`,
 } as const;

@@ -6,3 +6,8 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
+/** User-facing text for any thrown value. */
+export function errorMessage(err: unknown): string {
+  return err instanceof Error && err.message ? err.message : "Something went wrong. Please try again.";
+}

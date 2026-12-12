@@ -3,7 +3,7 @@ import { ApiError } from "./errors";
 
 export { ApiError };
 
-export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 // Endpoints where a 401 is a real answer (wrong password, no session), not an expired token.
 const NO_REFRESH = new Set(["/auth/login", "/auth/signup", "/auth/refresh", "/auth/logout"]);
@@ -48,6 +48,7 @@ async function request<T>(method: HttpMethod, path: string, body?: unknown, retr
 
 /** Generic HTTP helpers. Services build on these; components never call them directly. */
 export const api = {
+  request,
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),

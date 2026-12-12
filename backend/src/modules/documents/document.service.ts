@@ -1,8 +1,9 @@
-import { withUser } from "../../db/tenant.js";
+import { withUser, type Db } from "../../db/tenant.js";
 import { env } from "../../config/env.js";
 import { embedPassages } from "../../shared/embeddings.js";
 import { HttpError } from "../../shared/http-error.js";
 import type { Block, Chunk, Doc } from "./document.domain.js";
+import { messageRepository } from "../chat/chat.repository.js";
 import { chunkRepository, documentRepository } from "./document.repository.js";
 import { chunkBlocks } from "./ingest/chunker.js";
 import { ocrEnabled, ocrPage } from "./ingest/ocr.js";
@@ -17,6 +18,12 @@ function cleanName(raw: string): string {
   // multer reports the name as latin1; recover the UTF-8 original and drop path parts
   const utf8 = Buffer.from(raw, "latin1").toString("utf8");
   return (utf8.split(/[\\/]/).pop() ?? "document.pdf").slice(0, MAX_NAME);
+}
+
+/** Deletes a document and, with it, every chat answer that cited it, so nothing derived from it lingers. */
+async function removeDocument(db: Db, userId: string, id: string): Promise<boolean> {
+  await messageRepository.deleteTurnsCiting(db, userId, id);
+  return documentRepository.remove(db, userId, id);
 }
 
 async function ingest(userId: string, doc: Doc, data: Buffer, replacesId?: string): Promise<void> {
@@ -44,7 +51,7 @@ async function ingest(userId: string, doc: Doc, data: Buffer, replacesId?: strin
     await withUser(userId, async (db) => {
       await chunkRepository.insertMany(db, userId, doc.id, chunks, vectors);
       await documentRepository.markReady(db, userId, doc.id, parsed.pages, warning);
-      if (replacesId) await documentRepository.remove(db, userId, replacesId);
+      if (replacesId) await removeDocument(db, userId, replacesId);
     });
   } catch (err) {
     console.error("ingest failed", doc.id, err);
@@ -74,7 +81,7 @@ export const documentService = {
   },
 
   async remove(userId: string, id: string): Promise<void> {
-    const ok = await withUser(userId, (db) => documentRepository.remove(db, userId, id));
+    const ok = await withUser(userId, (db) => removeDocument(db, userId, id));
     if (!ok) throw HttpError.notFound("Document not found");
   },
 

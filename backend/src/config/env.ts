@@ -17,7 +17,10 @@ const schema = z.object({
   // Answer-generating LLM (any OpenAI-compatible chat API).
   LLM_BASE_URL: z.string().default("https://integrate.api.nvidia.com/v1"),
   LLM_API_KEY: z.string().default(""),
-  LLM_MODEL: z.string().default("google/gemma-3-12b-it"),
+  LLM_MODEL: z.string().default("qwen3-4b-instruct"),
+  // Optional local fallback (Qwen3-4B on llama.cpp), used when the primary model errors or is rate-limited.
+  LLM_FALLBACK_BASE_URL: z.string().default(""),
+  LLM_FALLBACK_MODEL: z.string().default("qwen3-4b-instruct"),
 
   // Embedding server (OpenAI-compatible /v1/embeddings: vLLM, llama.cpp, TEI...).
   EMBEDDINGS_URL: z.string().default("http://localhost:8082/v1"),

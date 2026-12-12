@@ -23,13 +23,6 @@ export type Citation = {
   edited?: boolean;
 };
 
-export type ChatAnswer = {
-  /** false = the documents don't support an answer; UI shows a refusal state */
-  grounded: boolean;
-  answer: string;
-  citations: Citation[];
-};
-
 export type ChunkType = "heading" | "paragraph" | "list" | "table" | "caption" | "figure" | "footnote";
 
 /** One extracted, searchable piece of a document. `originalText` is never overwritten by edits. */
@@ -44,4 +37,28 @@ export type Chunk = {
   edited: boolean;
   /** parser was unsure (e.g. fallback text-layer extraction of a table) */
   lowConfidence?: boolean;
+};
+
+export type Session = {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Message = {
+  id: string;
+  sessionId: string;
+  role: "user" | "assistant";
+  content: string;
+  /** assistant only: false = the documents don't support an answer (shown as a calm 'not found' card) */
+  grounded?: boolean;
+  citations?: Citation[];
+  createdAt: string;
+};
+
+export type SendMessageResult = {
+  userMessage: Message;
+  assistantMessage: Message;
+  session: Session;
 };

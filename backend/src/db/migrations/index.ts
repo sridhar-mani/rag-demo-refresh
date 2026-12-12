@@ -81,3 +81,55 @@ CREATE POLICY tenant_isolation ON chunks
   WITH CHECK (user_id = nullif(current_setting('app.user_id', true), '')::uuid);
 `,
 });
+
+migrations.push({
+  id: "003_chat_sessions",
+  sql: `
+CREATE TABLE chat_sessions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title text NOT NULL DEFAULT 'New chat',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX chat_sessions_user_idx ON chat_sessions (user_id, updated_at DESC);
+
+-- One table for both roles (type = role). search_query is the standalone query actually used for retrieval.
+CREATE TABLE chat_messages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id uuid NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role text NOT NULL CHECK (role IN ('user', 'assistant')),
+  content text NOT NULL,
+  grounded boolean,
+  search_query text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX chat_messages_session_idx ON chat_messages (session_id, created_at);
+
+-- What retrieval returned for each answer, and which of it the answer actually cited. Deleting a chunk deletes its row.
+CREATE TABLE message_retrievals (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  message_id uuid NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  chunk_id uuid NOT NULL REFERENCES chunks(id) ON DELETE CASCADE,
+  rank int NOT NULL,
+  score real NOT NULL,
+  similarity real NOT NULL,
+  cited boolean NOT NULL DEFAULT false
+);
+CREATE INDEX message_retrievals_message_idx ON message_retrievals (message_id);
+CREATE INDEX message_retrievals_chunk_idx ON message_retrievals (chunk_id);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON chat_sessions, chat_messages, message_retrievals TO app_tenant;
+${["chat_sessions", "chat_messages", "message_retrievals"]
+  .map(
+    (t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ${t} FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON ${t}
+  USING (user_id = nullif(current_setting('app.user_id', true), '')::uuid)
+  WITH CHECK (user_id = nullif(current_setting('app.user_id', true), '')::uuid);`,
+  )
+  .join("\n")}
+`,
+});

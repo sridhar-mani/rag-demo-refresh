@@ -1,5 +1,8 @@
 /** Errors that are safe to show to the client. Anything else becomes a generic 500. */
 export class HttpError extends Error {
+  /** set for transient upstream failures worth retrying */
+  retryAfterMs?: number;
+
   constructor(
     public readonly status: number,
     message: string,

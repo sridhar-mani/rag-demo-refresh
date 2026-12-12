@@ -123,3 +123,13 @@ session cookies, upload, ingestion, extracted chunks (heading paths, markdown ta
 cross-user access (404 on read and delete), edit, revert, empty edit (400), version replacement (old rows gone from
 the database), non-PDF upload (400), off-topic refusal without a model call, small-talk rule, Row-Level Security
 checks in SQL, and the UI flow (signup, upload, inspector) in a real browser. There is no automated test suite yet.
+
+## Chat sessions, history and the answering model
+
+- **Sessions and history** live in Postgres (`chat_sessions`, `chat_messages` with a `role`, `message_retrievals` with rank, score and a `cited` flag), all under the same Row-Level Security as documents. Reloading restores a conversation and its citations. Answers that cite a document are deleted together with it ("deleted means gone").
+- **Follow-ups** ("what about the annual fee for it?") are rewritten into a standalone search query from the previous turns' queries; the stored `search_query` shows what was searched.
+- **Answering model and fallback.** `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL` point at any OpenAI-compatible API (a hosted one such as NVIDIA, or the bundled local llama.cpp). `LLM_API_KEY` may hold several comma-separated keys, used round-robin to spread rate limits. If the primary model errors or is rate-limited, the backend automatically answers with the bundled local **Qwen3-4B-Instruct** (`LLM_FALLBACK_BASE_URL`); docker compose wires this up by default, so `docker compose --profile cpu up` (or `--profile gpu`) works with no keys at all.
+
+## Honest status
+
+Tested by hand against real Postgres, embedding and LLM servers (curl, SQL and the browser); there is **no automated test suite**. Known gaps: the follow-up rewrite can still pick the wrong referent with small models, retrieval results are not cached, there is no reranker, scanned-PDF tables lose their structure, and `docker compose up` model auto-download (`-hf`) was not tested end to end. The demo video is not included.

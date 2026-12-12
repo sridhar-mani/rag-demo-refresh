@@ -5,7 +5,23 @@ export { ApiError };
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE";
 
-async function request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+// Endpoints where a 401 is a real answer (wrong password, no session), not an expired token.
+const NO_REFRESH = new Set(["/auth/login", "/auth/signup", "/auth/refresh", "/auth/logout"]);
+
+let refreshing: Promise<boolean> | null = null;
+
+/** Asks the backend for a new access token using the refresh cookie. Shared so parallel 401s refresh once. */
+function refreshSession(): Promise<boolean> {
+  refreshing ??= fetch(`${API_BASE}/auth/refresh`, { method: "POST", credentials: "include" })
+    .then((r) => r.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+async function request<T>(method: HttpMethod, path: string, body?: unknown, retried = false): Promise<T> {
   const headers = new Headers();
   let payload: BodyInit | undefined;
   if (body instanceof FormData) {
@@ -16,6 +32,10 @@ async function request<T>(method: HttpMethod, path: string, body?: unknown): Pro
   }
 
   const res = await fetch(`${API_BASE}${path}`, { method, headers, body: payload, credentials: "include" });
+  // Access token expired: refresh once and replay the request (never for login/signup/refresh themselves).
+  if (res.status === 401 && !retried && !NO_REFRESH.has(path) && (await refreshSession())) {
+    return request<T>(method, path, body, true);
+  }
   if (!res.ok) {
     let message = res.statusText;
     try {

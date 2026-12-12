@@ -11,9 +11,10 @@ type Props = {
   selected: Set<string>;
   onToggle: (id: string) => void;
   onChanged: () => Promise<void> | void;
+  onInspect: (doc: Doc) => void;
 };
 
-export function DocumentSidebar({ docs, selected, onToggle, onChanged }: Props) {
+export function DocumentSidebar({ docs, selected, onToggle, onChanged, onInspect }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const replaceTarget = useRef<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -92,7 +93,13 @@ export function DocumentSidebar({ docs, selected, onToggle, onChanged }: Props) 
               </span>
             </label>
             {d.status === "failed" && d.error && <p className="ml-6 text-xs text-red-600">{d.error}</p>}
-            <div className="ml-6 mt-1 flex gap-3 text-xs">
+            {d.status === "ready" && d.error && <p className="ml-6 text-xs text-amber-700 dark:text-amber-400">{d.error}</p>}
+            <div className="ml-6 mt-1 flex flex-wrap gap-3 text-xs">
+              {d.status === "ready" && (
+                <button onClick={() => onInspect(d)} className="text-indigo-600 hover:underline">
+                  View &amp; correct data
+                </button>
+              )}
               <button onClick={() => pick(d.id)} className="text-indigo-600 hover:underline">
                 Upload new version
               </button>

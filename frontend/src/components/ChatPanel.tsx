@@ -2,18 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { chatService } from "@/services/chat.service";
-import type { ChatAnswer, Doc } from "@/lib/types";
+import type { ChatAnswer, Citation, Doc } from "@/lib/types";
+import { AnswerView } from "./chat/AnswerView";
 
 type Turn = { question: string; result?: ChatAnswer; error?: string };
 
-export function ChatPanel({ docs, selected }: { docs: Doc[]; selected: Set<string> }) {
+type Props = { docs: Doc[]; selected: Set<string>; onOpenCitation: (c: Citation) => void };
+
+export function ChatPanel({ docs, selected, onOpenCitation }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const ready = docs.filter((d) => d.status === "ready");
 
-  useEffect(() => end.current?.scrollIntoView({ behavior: "smooth" }), [turns]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: "smooth" });
+  }, [turns]);
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -56,7 +61,7 @@ export function ChatPanel({ docs, selected }: { docs: Doc[]; selected: Set<strin
             ) : !t.result ? (
               <p className="text-sm text-zinc-500">Searching your documents…</p>
             ) : (
-              <Answer result={t.result} />
+              <AnswerView result={t.result} onOpenCitation={onOpenCitation} />
             )}
           </div>
         ))}
@@ -80,31 +85,5 @@ export function ChatPanel({ docs, selected }: { docs: Doc[]; selected: Set<strin
         </div>
       </form>
     </section>
-  );
-}
-
-function Answer({ result }: { result: ChatAnswer }) {
-  if (!result.grounded) {
-    return (
-      <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
-        <p className="font-medium">Not found in your documents</p>
-        <p className="mt-1">{result.answer}</p>
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-3">
-      <p className="whitespace-pre-wrap leading-relaxed">{result.answer}</p>
-      <ul className="space-y-2">
-        {result.citations.map((c, i) => (
-          <li key={i} className="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
-            <p className="font-medium">
-              [{i + 1}] {c.documentName} <span className="font-normal text-zinc-500">· v{c.version} · page {c.page}</span>
-            </p>
-            <p className="mt-1 italic text-zinc-600 dark:text-zinc-400">“{c.snippet}”</p>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

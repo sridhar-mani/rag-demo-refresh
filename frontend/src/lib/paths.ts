@@ -9,6 +9,11 @@ export const API_PATHS = {
   documents: {
     root: "/documents",
     byId: (id: string) => `/documents/${encodeURIComponent(id)}`,
+    chunks: (id: string) => `/documents/${encodeURIComponent(id)}/chunks`,
+  },
+  chunks: {
+    byId: (id: string) => `/chunks/${encodeURIComponent(id)}`,
+    revert: (id: string) => `/chunks/${encodeURIComponent(id)}/revert`,
   },
   chat: {
     root: "/chat",

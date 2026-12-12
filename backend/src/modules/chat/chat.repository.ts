@@ -128,7 +128,9 @@ export const messageRepository = {
     for (let i = 0; i < hits.length; i++) {
       const h = hits[i];
       await db.query(
-        `INSERT INTO message_retrievals (message_id, user_id, chunk_id, rank, score, similarity, cited) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        // SELECT from chunks so a chunk deleted mid-request (document replaced or removed) is skipped instead of failing the turn
+        `INSERT INTO message_retrievals (message_id, user_id, chunk_id, rank, score, similarity, cited)
+         SELECT $1, $2, c.id, $4, $5, $6, $7 FROM chunks c WHERE c.id = $3 AND c.user_id = $2`,
         [messageId, userId, h.chunkId, i + 1, h.score, h.similarity, citedIdx.has(i + 1)],
       );
     }

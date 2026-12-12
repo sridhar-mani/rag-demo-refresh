@@ -1,0 +1,10 @@
+packages:
+  - frontend
+  - backend
+  - gateway
+minimumReleaseAgeExclude:
+  - '@types/node@26.6.12'
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true

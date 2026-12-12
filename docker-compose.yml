@@ -1,0 +1,99 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-virallens}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-virallens}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-virallens}"]
+      interval: 5s
+      retries: 10
+
+  # Embedding model served by vLLM (OpenAI-compatible /v1/embeddings).
+  # Pick the hardware with COMPOSE_PROFILES in .env: "cpu" (default) or "gpu".
+  # Both services share the network alias "embeddings", so the backend never changes.
+  vllm-cpu:
+    profiles: ["cpu"]
+    image: vllm/vllm-openai-cpu:v0.35.0
+    command: >
+      --model ${EMBEDDINGS_MODEL:-Qwen/Qwen3-Embedding-0.6B}
+      --runner pooling
+      --max-model-len ${EMBEDDINGS_MAX_LEN:-2048}
+      --port 8000
+    shm_size: 4g
+    volumes:
+      - hf-cache:/root/.cache/huggingface
+    networks:
+      default:
+        aliases: [embeddings]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      interval: 10s
+      retries: 60
+      start_period: 60s
+
+  vllm-gpu:
+    profiles: ["gpu"]
+    image: vllm/vllm-openai:v0.35.0
+    command: >
+      --model ${EMBEDDINGS_MODEL:-Qwen/Qwen3-Embedding-0.6B}
+      --runner pooling
+      --max-model-len ${EMBEDDINGS_MAX_LEN:-2048}
+      --gpu-memory-utilization ${EMBEDDINGS_GPU_UTIL:-0.5}
+      --port 8000
+    ipc: host
+    volumes:
+      - hf-cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      default:
+        aliases: [embeddings]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      interval: 10s
+      retries: 60
+      start_period: 60s
+
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgres://${POSTGRES_USER:-virallens}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-virallens}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      EMBEDDINGS_URL: http://embeddings:8000/v1
+      EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-Qwen/Qwen3-Embedding-0.6B}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    depends_on:
+      - backend
+
+  gateway:
+    build: { context: ., dockerfile: gateway/Dockerfile }
+    environment:
+      PORT: 8080
+      BACKEND_URL: http://backend:4000
+      FRONTEND_URL: http://frontend:3000
+    ports:
+      - "8080:8080"
+    depends_on:
+      - backend
+      - frontend
+
+volumes:
+  pgdata:
+  hf-cache:

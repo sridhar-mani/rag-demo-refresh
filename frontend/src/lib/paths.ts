@@ -1,0 +1,24 @@
+/** Backend endpoints (relative to API_BASE), grouped by service. */
+export const API_PATHS = {
+  auth: {
+    me: "/auth/me",
+    signup: "/auth/signup",
+    login: "/auth/login",
+    logout: "/auth/logout",
+  },
+  documents: {
+    root: "/documents",
+    byId: (id: string) => `/documents/${encodeURIComponent(id)}`,
+  },
+  chat: {
+    root: "/chat",
+  },
+} as const;
+
+/** Frontend page routes. */
+export const ROUTES = {
+  home: "/",
+  login: "/login",
+  signup: "/signup",
+  chat: "/chat",
+} as const;

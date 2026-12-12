@@ -133,3 +133,13 @@ CREATE POLICY tenant_isolation ON ${t}
   .join("\n")}
 `,
 });
+
+migrations.push({
+  id: "004_review",
+  sql: `
+-- Heuristic extraction confidence (0..1) and whether a human has confirmed or corrected the chunk.
+ALTER TABLE chunks ADD COLUMN confidence real NOT NULL DEFAULT 0.95;
+ALTER TABLE chunks ADD COLUMN reviewed boolean NOT NULL DEFAULT false;
+UPDATE chunks SET confidence = 0.6 WHERE low_confidence;
+`,
+});

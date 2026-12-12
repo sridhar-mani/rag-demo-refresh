@@ -3,21 +3,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { chunksService } from "@/services/chunks.service";
 import type { Chunk, ChunkType, Doc } from "@/lib/types";
-import { ChunkCard } from "./ChunkCard";
+import { ChunkCard, needsReview } from "./ChunkCard";
 
 type Props = {
   doc: Doc;
   focusChunkId?: string;
   onClose: () => void;
+  /** called after a chunk is edited, confirmed or reverted so the document list can refresh its counts */
+  onChanged?: () => void;
 };
 
 const TYPE_FILTERS: Array<ChunkType | "all"> = ["all", "table", "paragraph", "heading", "list", "caption", "figure", "footnote"];
 
-export function DocumentInspector({ doc, focusChunkId, onClose }: Props) {
+export function DocumentInspector({ doc, focusChunkId, onClose, onChanged }: Props) {
   const [chunks, setChunks] = useState<Chunk[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [type, setType] = useState<ChunkType | "all">("all");
   const [query, setQuery] = useState("");
+  const [onlyReview, setOnlyReview] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,10 +46,11 @@ export function DocumentInspector({ doc, focusChunkId, onClose }: Props) {
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return (chunks ?? []).filter((c) => (type === "all" || c.type === type) && (!q || c.text.toLowerCase().includes(q)));
-  }, [chunks, type, query]);
+    return (chunks ?? []).filter((c) => (!onlyReview || needsReview(c)) && (type === "all" || c.type === type) && (!q || c.text.toLowerCase().includes(q)));
+  }, [chunks, type, query, onlyReview]);
 
   const editedCount = chunks?.filter((c) => c.edited).length ?? 0;
+  const reviewCount = chunks?.filter(needsReview).length ?? 0;
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/40" onClick={onClose}>
@@ -95,7 +99,15 @@ export function DocumentInspector({ doc, focusChunkId, onClose }: Props) {
               </option>
             ))}
           </select>
+          <button
+            onClick={() => setOnlyReview((v) => !v)}
+            aria-pressed={onlyReview}
+            className={`rounded-md border px-2 py-1 text-sm ${onlyReview ? "border-amber-500 bg-amber-100 text-amber-900" : "border-zinc-300 dark:border-zinc-700"}`}
+          >
+            Needs review ({reviewCount})
+          </button>
         </div>
+        <p className="px-4 pt-2 text-[11px] text-zinc-500">Confidence is a heuristic (OCR output and irregular tables score lower), not a model score. Confirm or correct flagged pieces.</p>
 
         <div className="flex-1 space-y-3 overflow-y-auto p-4">
           {error && (
@@ -110,7 +122,10 @@ export function DocumentInspector({ doc, focusChunkId, onClose }: Props) {
               key={c.id}
               chunk={c}
               highlighted={c.id === focusChunkId}
-              onUpdated={(u) => setChunks((all) => all?.map((x) => (x.id === u.id ? u : x)) ?? null)}
+              onUpdated={(u) => {
+                setChunks((all) => all?.map((x) => (x.id === u.id ? u : x)) ?? null);
+                onChanged?.();
+              }}
             />
           ))}
         </div>

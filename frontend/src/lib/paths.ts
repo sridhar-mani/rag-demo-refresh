@@ -14,6 +14,7 @@ export const API_PATHS = {
   chunks: {
     byId: (id: string) => `/chunks/${encodeURIComponent(id)}`,
     revert: (id: string) => `/chunks/${encodeURIComponent(id)}/revert`,
+    confirm: (id: string) => `/chunks/${encodeURIComponent(id)}/confirm`,
   },
   sessions: {
     root: "/sessions",

@@ -35,6 +35,10 @@ documentRoutes.put("/chunks/:id", async (req, res) => {
   res.json(await documentService.editChunk(req.userId, idSchema.parse(req.params.id), textSchema.parse(req.body).text));
 });
 
+documentRoutes.post("/chunks/:id/confirm", async (req, res) => {
+  res.json(await documentService.confirmChunk(req.userId, idSchema.parse(req.params.id)));
+});
+
 documentRoutes.post("/chunks/:id/revert", async (req, res) => {
   res.json(await documentService.editChunk(req.userId, idSchema.parse(req.params.id), "", true));
 });

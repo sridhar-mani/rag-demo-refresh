@@ -52,7 +52,7 @@ export function chunkBlocks(docName: string, blocks: Block[]): NewChunk[] {
     const text = buf.map((b) => b.text).join("\n\n");
     const hasList = buf.every((b) => b.type === "list");
     for (const piece of splitLong(text))
-      chunks.push({ page, type: hasList ? "list" : "paragraph", headingPath, text: piece, lowConfidence: buf.some((b) => b.lowConfidence) ?? false, embedText: `${ctx(docName, headingPath)}\n${piece}` });
+      chunks.push({ page, type: hasList ? "list" : "paragraph", headingPath, text: piece, lowConfidence: buf.some((b) => b.lowConfidence) ?? false, confidence: conf(buf), embedText: `${ctx(docName, headingPath)}\n${piece}` });
     buf = [];
   };
 
@@ -70,11 +70,16 @@ export function chunkBlocks(docName: string, blocks: Block[]): NewChunk[] {
       // a caption right before or after the table is embedded with it so "Table 3: Fees" helps retrieval
       const near = [blocks[i - 1], blocks[i + 1]].find((x) => x?.type === "caption" && x.page === b.page);
       for (const piece of splitTable(b.text))
-        chunks.push({ page: b.page, type: "table", headingPath: b.headingPath, text: piece, lowConfidence: b.lowConfidence ?? false, embedText: `${ctx(docName, b.headingPath)}\n${near ? near.text + "\n" : ""}${piece}` });
+        chunks.push({ page: b.page, type: "table", headingPath: b.headingPath, text: piece, lowConfidence: b.lowConfidence ?? false, confidence: conf([b]), embedText: `${ctx(docName, b.headingPath)}\n${near ? near.text + "\n" : ""}${piece}` });
       return;
     }
-    chunks.push({ page: b.page, type: b.type, headingPath: b.headingPath, text: b.text, lowConfidence: b.lowConfidence ?? false, embedText: `${ctx(docName, b.headingPath)}\n${b.text}` });
+    chunks.push({ page: b.page, type: b.type, headingPath: b.headingPath, text: b.text, lowConfidence: b.lowConfidence ?? false, confidence: conf([b]), embedText: `${ctx(docName, b.headingPath)}\n${b.text}` });
   });
   flushProse();
   return chunks.map((c, position) => ({ ...c, position }));
+}
+
+/** Chunk confidence = the weakest block in it. Measured for OCR; text-layer PDFs are exact, irregular tables get a fixed penalty. */
+function conf(blocks: { confidence?: number; lowConfidence?: boolean }[]): number {
+  return Math.min(1, ...blocks.map((b) => b.confidence ?? (b.lowConfidence ? 0.7 : 0.99)));
 }

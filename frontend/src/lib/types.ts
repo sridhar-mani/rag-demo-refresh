@@ -10,6 +10,8 @@ export type Doc = {
   pages: number | null;
   createdAt: string;
   error?: string;
+  /** low-confidence chunks nobody has confirmed or corrected yet */
+  needsReview?: number;
 };
 
 export type Citation = {
@@ -37,6 +39,10 @@ export type Chunk = {
   edited: boolean;
   /** parser was unsure (e.g. fallback text-layer extraction of a table) */
   lowConfidence?: boolean;
+  /** heuristic extraction confidence 0..1 (not a model score) */
+  confidence?: number;
+  /** a human confirmed or corrected this chunk */
+  reviewed?: boolean;
 };
 
 export type Session = {

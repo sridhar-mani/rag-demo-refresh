@@ -92,6 +92,13 @@ export const documentService = {
     });
   },
 
+  /** A human confirms a flagged extraction is correct as it stands. */
+  async confirmChunk(userId: string, chunkId: string): Promise<Chunk> {
+    const c = await withUser(userId, (db) => chunkRepository.confirm(db, userId, chunkId));
+    if (!c) throw HttpError.notFound("Chunk not found");
+    return c;
+  },
+
   /** Saves a correction. The original extraction is kept in original_text and the chunk is re-embedded. */
   async editChunk(userId: string, chunkId: string, text: string, revert = false): Promise<Chunk> {
     const current = await withUser(userId, (db) => chunkRepository.get(db, userId, chunkId));

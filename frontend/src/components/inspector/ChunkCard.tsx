@@ -11,6 +11,8 @@ type Props = {
   onUpdated: (chunk: Chunk) => void;
 };
 
+export const needsReview = (c: Chunk) => !!c.lowConfidence && !c.edited && !c.reviewed;
+
 export function ChunkCard({ chunk, highlighted, onUpdated }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(chunk.text);
@@ -41,10 +43,19 @@ export function ChunkCard({ chunk, highlighted, onUpdated }: Props) {
         <span className="rounded bg-zinc-100 px-1.5 py-0.5 font-medium uppercase tracking-wide dark:bg-zinc-800">{chunk.type}</span>
         <span>page {chunk.page}</span>
         {chunk.headingPath.length > 0 && <span className="truncate">· {chunk.headingPath.join(" › ")}</span>}
-        {chunk.lowConfidence && (
-          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
-            check this
+        {chunk.confidence !== undefined && (
+          <span
+            title="Extraction confidence (heuristic: OCR output and irregular tables score lower; this is not a model score)"
+            className={`rounded px-1.5 py-0.5 ${chunk.confidence < 0.8 ? "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200" : "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200"}`}
+          >
+            {Math.round(chunk.confidence * 100)}% confidence
           </span>
+        )}
+        {needsReview(chunk) && (
+          <span className="rounded bg-amber-500 px-1.5 py-0.5 font-medium text-white">Needs review</span>
+        )}
+        {chunk.reviewed && !chunk.edited && (
+          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200">Reviewed</span>
         )}
         {chunk.edited && (
           <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-indigo-900 dark:bg-indigo-900/40 dark:text-indigo-200">
@@ -108,6 +119,11 @@ export function ChunkCard({ chunk, highlighted, onUpdated }: Props) {
             >
               Edit
             </button>
+            {needsReview(chunk) && (
+              <button disabled={busy} onClick={() => run(() => chunksService.confirm(chunk.id))} className="rounded bg-emerald-600 px-2 py-0.5 font-medium text-white hover:bg-emerald-500 disabled:opacity-60">
+                Looks correct
+              </button>
+            )}
             {chunk.edited && (
               <button disabled={busy} onClick={() => run(() => chunksService.revert(chunk.id))} className="text-zinc-600 hover:underline dark:text-zinc-300">
                 Revert to original

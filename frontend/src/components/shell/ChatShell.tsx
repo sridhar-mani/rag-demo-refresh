@@ -174,7 +174,7 @@ export function ChatShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
         {docsOpen && <DocumentsPanel onClose={() => setDocsOpen(false)} />}
         {inspecting && (
-          <DocumentInspector doc={inspecting.doc} focusChunkId={inspecting.chunkId} onClose={() => setInspecting(null)} />
+          <DocumentInspector doc={inspecting.doc} focusChunkId={inspecting.chunkId} onClose={() => setInspecting(null)} onChanged={() => void refreshDocs().catch(() => {})} />
         )}
       </div>
     </ShellProvider>

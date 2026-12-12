@@ -16,17 +16,52 @@ export async function ocrPage(data: Uint8Array, page: number): Promise<Block[]> 
       model: env.PADDLE_VLM_MODEL,
       temperature: 0,
       max_tokens: 2048,
+      logprobs: true,
       messages: [{ role: "user", content: [{ type: "image_url", image_url: { url } }, { type: "text", text: "OCR:" }] }],
     }),
     signal: AbortSignal.timeout(300_000),
   });
   if (!res.ok) throw new Error(`OCR server returned ${res.status}`);
-  const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const text = json.choices?.[0]?.message?.content?.trim() ?? "";
+  const json = (await res.json()) as {
+    choices?: { message?: { content?: string }; logprobs?: { content?: { token: string; logprob: number }[] } }[];
+  };
+  const choice = json.choices?.[0];
+  const text = choice?.message?.content?.trim() ?? "";
+  const paragraphs = paragraphConfidences(choice?.logprobs?.content ?? []);
   return text
     .split(/\n{2,}/)
     .map((t) => t.trim())
     .filter(Boolean)
-    // OCR output is flagged so the user knows to check it in the inspector
-    .map((t) => ({ page, type: "paragraph" as const, text: t, headingPath: [], lowConfidence: true }));
+    .map((t, i) => {
+      // Confidence is the geometric-mean probability the model gave its own tokens. If the server returned no
+      // log-probabilities we cannot measure it, so the paragraph stays flagged for review.
+      const confidence = paragraphs[i];
+      return { page, type: "paragraph" as const, text: t, headingPath: [], confidence, lowConfidence: confidence === undefined || confidence < 0.9 };
+    });
+}
+
+/** Splits the token stream on blank lines and returns exp(mean logprob) per paragraph. */
+function paragraphConfidences(tokens: { token: string; logprob: number }[]): number[] {
+  const out: number[] = [];
+  let sum = 0;
+  let n = 0;
+  let pendingBreak = false;
+  const flush = () => {
+    if (n) out.push(Math.exp(sum / n));
+    sum = 0;
+    n = 0;
+  };
+  for (const t of tokens) {
+    if (t.token.includes("\n\n") || (t.token === "\n" && pendingBreak)) {
+      flush();
+      pendingBreak = false;
+      continue;
+    }
+    pendingBreak = t.token === "\n";
+    if (!t.token.trim()) continue;
+    sum += t.logprob;
+    n++;
+  }
+  flush();
+  return out;
 }

@@ -133,3 +133,9 @@ checks in SQL, and the UI flow (signup, upload, inspector) in a real browser. Th
 ## Honest status
 
 Tested by hand against real Postgres, embedding and LLM servers (curl, SQL and the browser); there is **no automated test suite**. Known gaps: the follow-up rewrite can still pick the wrong referent with small models, retrieval results are not cached, there is no reranker, scanned-PDF tables lose their structure, and `docker compose up` model auto-download (`-hf`) was not tested end to end. The demo video is not included.
+
+## Extraction confidence and human review
+
+- Every chunk has a `confidence` (0..1) and a `reviewed` flag. Text-layer PDFs are read exactly (0.99); tables with irregular rows get a fixed 0.7; **OCR'd pages** (PaddleOCR-VL) get the geometric-mean token probability the model assigned to its own output, requested from llama.cpp as `logprobs`. Anything under 0.9 is flagged.
+- Flagged chunks show up as "N to review" on the document and under "Needs review" in the data inspector, where the user can fix the text or press "Looks correct". Edits are re-embedded and answers citing them show an "edited by you" badge.
+- Caveats: token probabilities are a proxy and are **not calibrated** against labelled data; the OCR logprob path was written but not yet run against a live PaddleOCR-VL server. If the server returns no probabilities the page stays flagged.

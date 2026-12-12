@@ -1,26 +1,15 @@
-import "dotenv/config";
-import express from "express";
-import cors from "cors";
-import helmet from "helmet";
-import pg from "pg";
+import { createApp } from "./app.js";
+import { env } from "./config/env.js";
+import { migrate } from "./db/migrate.js";
 
-const app = express();
-const port = Number(process.env.PORT ?? 4000);
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-
-app.use(helmet());
-app.use(cors({ origin: process.env.CORS_ORIGIN ?? true, credentials: true }));
-app.use(express.json({ limit: "1mb" }));
-
-app.get("/health", async (_req, res) => {
+async function main() {
   try {
-    await pool.query("select 1");
-    res.json({ status: "ok", db: "up" });
-  } catch {
-    res.status(503).json({ status: "degraded", db: "down" });
+    await migrate();
+  } catch (err) {
+    // Keep serving /health so a missing database is visible instead of a crash loop.
+    console.error("migration failed:", err instanceof Error ? err.message : err);
   }
-});
+  createApp().listen(env.PORT, () => console.log(`backend listening on :${env.PORT}`));
+}
 
-// TODO: /auth, /documents, /chat routes
-
-app.listen(port, () => console.log(`backend listening on :${port}`));
+void main();

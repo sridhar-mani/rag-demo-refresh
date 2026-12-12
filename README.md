@@ -8,10 +8,10 @@ it came from, and the app refuses instead of guessing when your documents don't 
 Needs Docker. Optional: an NVIDIA GPU (much faster; the app works on CPU too).
 
     cp .env.example .env        # set JWT_SECRET (any 32+ random chars)
-    docker compose up --build   # CPU
-    # with an NVIDIA GPU:  COMPOSE_PROFILES=gpu docker compose up --build
+    docker compose --profile cpu up --build   # CPU only
+    docker compose --profile gpu up --build   # with an NVIDIA GPU
 
-Open http://localhost:8080 (set `GATEWAY_PORT` in `.env` if that port is taken). First start downloads the models (about 3 GB) into a Docker volume.
+Open http://localhost:8080 (set `GATEWAY_PORT` in `.env` if that port is taken). First start downloads the models (about 3 GB) into a Docker volume. No API key is needed: answers come from the bundled local model unless a hosted one is configured.
 
 Local development (what was actually used while building):
 
@@ -42,8 +42,11 @@ Local development (what was actually used while building):
    user's current documents. A relevance gate refuses before any model call if nothing is close enough.
    The LLM sees numbered excerpts and must return JSON with the excerpt numbers it used; citations that do not
    point at real excerpts are discarded, and an answer without a valid citation is turned into a refusal.
-7. **Inspect and correct.** "View & correct data" shows exactly what was extracted. A user can fix a misread
+7. **Inspect and correct.** "Inspect / edit extracted data" shows exactly what was extracted. A user can fix a misread
    cell; the original extraction is kept, the chunk is re-embedded, and citations are marked "edited by you".
+   Low-confidence extractions are queued for review (see "Extraction confidence and human review").
+8. **Chat sessions.** Conversations, messages and the retrievals behind each answer are stored per user;
+   follow-up questions are rewritten into standalone search queries.
 
 ### Requirements from the brief, and where they are handled
 
@@ -93,7 +96,8 @@ All models are reached over OpenAI-compatible HTTP, so the serving engine is swa
 
 - **Reranker and multi-query fan-out.** Hybrid retrieval plus a relevance gate is the baseline; a cross-encoder
   rerank of the top 30 and LLM query rewriting are the next quality steps but cost latency and a second model.
-- **Conversation memory / follow-up rewriting.** Each question is answered independently.
+- **Retrieval caching.** Every question runs retrieval fresh; caching is easy to add but must be invalidated on
+  every edit, new version and delete, so it was left out of v1.
 - **An LLM router** deciding "RAG or not". The product is document Q&A; routing around retrieval risks answers
   with no source. Greetings are handled by a rule, everything else goes through retrieval and may be refused.
 - **Image or chart understanding.** Figures are searchable through their captions only; describing images with a
@@ -106,7 +110,7 @@ All models are reached over OpenAI-compatible HTTP, so the serving engine is swa
 ## Biggest risks
 
 1. **Silent extraction errors.** A misread table cell becomes a confidently cited wrong answer. Mitigation: the
-   inspector, "check this" flags on uncertain tables, and citations that show the source text. Not eliminated.
+   inspector, a "Needs review" queue for low-confidence extractions, and citations that show the source text. Not eliminated.
 2. **Privacy of hosted LLMs.** With a hosted answer model the retrieved excerpts are sent to that provider.
    Embeddings and parsing stay local. A fully local LLM removes this at some cost in answer quality.
 3. **Prompt injection through documents.** Excerpts are delimited and treated as data, output is validated, and
@@ -122,7 +126,10 @@ End to end against real Postgres, embedding server and browser: signup, duplicat
 session cookies, upload, ingestion, extracted chunks (heading paths, markdown table, caption, footnote),
 cross-user access (404 on read and delete), edit, revert, empty edit (400), version replacement (old rows gone from
 the database), non-PDF upload (400), off-topic refusal without a model call, small-talk rule, Row-Level Security
-checks in SQL, and the UI flow (signup, upload, inspector) in a real browser. There is no automated test suite yet.
+checks in SQL, chat sessions (create, rename, delete, clear all, edit and resend, regenerate), follow-up questions,
+prompt injection planted in a document, the human-review flow, the full UI flow in a real browser, and the complete
+`docker compose --profile gpu up` stack (model download, signup, upload, cited answer, refusal, delete) through the
+gateway. There is no automated test suite yet.
 
 ## Chat sessions, history and the answering model
 
@@ -130,9 +137,9 @@ checks in SQL, and the UI flow (signup, upload, inspector) in a real browser. Th
 - **Follow-ups** ("what about the annual fee for it?") are rewritten into a standalone search query from the previous turns' queries; the stored `search_query` shows what was searched.
 - **Answering model and fallback.** `LLM_BASE_URL`/`LLM_API_KEY`/`LLM_MODEL` point at any OpenAI-compatible API (a hosted one such as NVIDIA, or the bundled local llama.cpp). `LLM_API_KEY` may hold several comma-separated keys, used round-robin to spread rate limits. If the primary model errors or is rate-limited, the backend automatically answers with the bundled local **Qwen3-4B-Instruct** (`LLM_FALLBACK_BASE_URL`); docker compose wires this up by default, so `docker compose --profile cpu up` (or `--profile gpu`) works with no keys at all.
 
-## Honest status
+## Known gaps
 
-Tested by hand against real Postgres, embedding and LLM servers (curl, SQL and the browser); there is **no automated test suite**. Known gaps: the follow-up rewrite can still pick the wrong referent with small models, retrieval results are not cached, there is no reranker, scanned-PDF tables lose their structure, and `docker compose up` model auto-download (`-hf`) was not tested end to end. The demo video is not included.
+The follow-up rewrite can still pick the wrong referent with small models; there is no reranker; scanned-PDF tables lose their structure; the vLLM path is documented but was not run; mobile layout was not tested.
 
 ## Extraction confidence and human review
 

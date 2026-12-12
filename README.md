@@ -11,7 +11,7 @@ Needs Docker. Optional: an NVIDIA GPU (much faster; the app works on CPU too).
     docker compose up --build   # CPU
     # with an NVIDIA GPU:  COMPOSE_PROFILES=gpu docker compose up --build
 
-Open http://localhost:8080. First start downloads the models (about 3 GB) into a Docker volume.
+Open http://localhost:8080 (set `GATEWAY_PORT` in `.env` if that port is taken). First start downloads the models (about 3 GB) into a Docker volume.
 
 Local development (what was actually used while building):
 

@@ -26,6 +26,11 @@ export function snippetOf(type: string, text: string): string {
 }
 
 export const sessionRepository = {
+  async removeAll(db: Db, userId: string): Promise<number> {
+    const { rowCount } = await db.query("DELETE FROM chat_sessions WHERE user_id = $1", [userId]);
+    return rowCount ?? 0;
+  },
+
   async list(db: Db, userId: string): Promise<Session[]> {
     const { rows } = await db.query<SessionRow>("SELECT id, title, created_at, updated_at FROM chat_sessions WHERE user_id = $1 ORDER BY updated_at DESC LIMIT 200", [userId]);
     return rows.map(toSession);
@@ -56,6 +61,15 @@ export const sessionRepository = {
 };
 
 export const messageRepository = {
+  /** Deletes a message and every later one in the session (used by "edit and resend" and "regenerate"). Retrievals cascade. */
+  async truncateFrom(db: Db, userId: string, sessionId: string, messageId: string): Promise<number> {
+    const { rowCount } = await db.query(
+      "DELETE FROM chat_messages WHERE user_id = $1 AND session_id = $2 AND created_at >= (SELECT created_at FROM chat_messages WHERE id = $3 AND session_id = $2 AND user_id = $1)",
+      [userId, sessionId, messageId],
+    );
+    return rowCount ?? 0;
+  },
+
   async insert(db: Db, userId: string, sessionId: string, role: "user" | "assistant", content: string, extra: { grounded?: boolean; searchQuery?: string } = {}): Promise<Message> {
     const { rows } = await db.query<MessageRow>(
       `INSERT INTO chat_messages (session_id, user_id, role, content, grounded, search_query, created_at) VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())

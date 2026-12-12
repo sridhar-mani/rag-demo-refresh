@@ -52,7 +52,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
           className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-zinc-200/70 dark:hover:bg-zinc-800"
         >
           <Icon name="document" className="h-4 w-4" />
-          <span className="flex-1 text-left">Documents</span>
+          <span className="flex-1 text-left">Documents &amp; extracted data</span>
           <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">
             {ready}
           </span>

@@ -114,6 +114,19 @@ export function ChatView() {
     }
   }
 
+  // Edit-and-resend / regenerate: drop this message and everything after it on the server, then ask again.
+  async function resendFrom(userMsg: Message, question: string) {
+    if (!sessionId || userMsg.id.startsWith("tmp-")) return;
+    try {
+      await sessionsService.truncateFrom(sessionId, userMsg.id);
+    } catch (err) {
+      setLoadError(errorMessage(err));
+      return;
+    }
+    setMessages((prev) => prev.slice(0, prev.findIndex((m) => m.id === userMsg.id)));
+    await send(question);
+  }
+
   const empty = messages.length === 0 && !loading && !sending;
 
   return (
@@ -125,7 +138,7 @@ export function ChatView() {
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{session?.title ?? "New chat"}</h1>
         <button onClick={shell.openDocuments} className="flex items-center gap-1.5 rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:border-indigo-400 dark:border-zinc-700">
           <Icon name="document" className="h-4 w-4" />
-          Documents
+          Data &amp; documents
           <span className="rounded-full bg-zinc-100 px-1.5 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">{docs.length}</span>
         </button>
       </header>
@@ -137,8 +150,20 @@ export function ChatView() {
         )}
         {!loading && (
           <div className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6">
-            {messages.map((m) => (
-              <MessageBubble key={m.id} message={m} failed={m.id === failedId} onRetry={() => void send(m.content, m.id)} />
+            {messages.map((m, i) => (
+              <MessageBubble
+                key={m.id}
+                message={m}
+                disabled={sending}
+                failed={m.id === failedId}
+                onRetry={() => void send(m.content, m.id)}
+                onEdit={m.role === "user" ? (text) => void resendFrom(m, text) : undefined}
+                onRegenerate={
+                  m.role === "assistant" && i === messages.length - 1 && messages[i - 1]?.role === "user"
+                    ? () => void resendFrom(messages[i - 1], messages[i - 1].content)
+                    : undefined
+                }
+              />
             ))}
             {sending && <TypingIndicator />}
             {loadError && (

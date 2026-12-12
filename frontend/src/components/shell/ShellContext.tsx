@@ -16,6 +16,7 @@ export type ShellContextValue = {
   dropSessionLocally: (id: string) => void;
   renameSession: (id: string, title: string) => Promise<void>;
   deleteSession: (id: string) => Promise<void>;
+  deleteAllSessions: () => Promise<void>;
   activeSessionId: string | null;
   openDocuments: () => void;
   openSidebar: () => void;

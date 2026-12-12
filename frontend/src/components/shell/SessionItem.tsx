@@ -117,7 +117,7 @@ export function SessionItem({ session, active, onRename, onDelete }: Props) {
       >
         {session.title || "New chat"}
       </Link>
-      <span className="flex shrink-0 items-center opacity-100 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
+      <span className="flex shrink-0 items-center opacity-100">
         <button
           onClick={() => {
             setDraft(session.title);

@@ -83,8 +83,8 @@ export function DocumentRow({ doc, onInspect, onReplace, onDelete }: Props) {
       ) : (
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 pl-12">
           {doc.status === "ready" && (
-            <button onClick={() => onInspect(doc)} className={linkBtn}>
-              View &amp; correct data
+            <button onClick={() => onInspect(doc)} className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500">
+              Inspect / edit extracted data
             </button>
           )}
           <button onClick={() => onReplace(doc)} className={linkBtn}>

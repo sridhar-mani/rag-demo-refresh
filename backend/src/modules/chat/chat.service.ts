@@ -101,6 +101,15 @@ export const chatService = {
     return s;
   },
 
+  async deleteAllSessions(userId: string): Promise<number> {
+    return withUser(userId, (db) => sessionRepository.removeAll(db, userId));
+  },
+
+  async truncateFrom(userId: string, sessionId: string, messageId: string): Promise<void> {
+    const n = await withUser(userId, (db) => messageRepository.truncateFrom(db, userId, sessionId, messageId));
+    if (!n) throw HttpError.notFound("Message not found");
+  },
+
   async deleteSession(userId: string, id: string): Promise<void> {
     if (!(await withUser(userId, (db) => sessionRepository.remove(db, userId, id)))) throw HttpError.notFound("Chat not found");
   },

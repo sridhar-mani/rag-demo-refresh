@@ -108,6 +108,12 @@ export function ChatShell({ children }: { children: ReactNode }) {
     [activeSessionId, router],
   );
 
+  const deleteAllSessions = useCallback(async () => {
+    await sessionsService.removeAll();
+    setSessions([]);
+    router.replace(ROUTES.chat);
+  }, [router]);
+
   const logout = useCallback(async () => {
     await authService.logout().catch(() => {});
     router.replace(ROUTES.login);
@@ -128,13 +134,14 @@ export function ChatShell({ children }: { children: ReactNode }) {
         dropSessionLocally,
         renameSession,
         deleteSession,
+        deleteAllSessions,
         activeSessionId,
         openDocuments: () => setDocsOpen(true),
         openSidebar: () => setSidebarOpen(true),
         inspect: (doc, chunkId) => setInspecting({ doc, chunkId }),
         logout,
       },
-    [user, docs, docsLoaded, refreshDocs, sessions, sessionsLoaded, sessionsError, reloadSessions, upsertSession, dropSessionLocally, renameSession, deleteSession, activeSessionId, logout],
+    [user, docs, docsLoaded, refreshDocs, sessions, sessionsLoaded, sessionsError, reloadSessions, upsertSession, dropSessionLocally, renameSession, deleteSession, deleteAllSessions, activeSessionId, logout],
   );
 
   if (fatal)

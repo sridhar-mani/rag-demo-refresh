@@ -19,6 +19,7 @@ export const API_PATHS = {
     root: "/sessions",
     byId: (id: string) => `/sessions/${encodeURIComponent(id)}`,
     messages: (id: string) => `/sessions/${encodeURIComponent(id)}/messages`,
+    messageFrom: (id: string, messageId: string) => `/sessions/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}`,
   },
 } as const;
 

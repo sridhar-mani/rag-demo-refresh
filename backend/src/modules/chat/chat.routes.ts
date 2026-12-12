@@ -27,6 +27,17 @@ chatRoutes.patch("/sessions/:id", async (req, res) => {
   res.json(await chatService.renameSession(req.userId, idSchema.parse(req.params.id), titleSchema.parse(req.body).title));
 });
 
+chatRoutes.delete("/sessions", async (req, res) => {
+  await chatService.deleteAllSessions(req.userId);
+  res.status(204).end();
+});
+
+// Removes this message and everything after it (edit-and-resend, regenerate).
+chatRoutes.delete("/sessions/:id/messages/:messageId", async (req, res) => {
+  await chatService.truncateFrom(req.userId, idSchema.parse(req.params.id), idSchema.parse(req.params.messageId));
+  res.status(204).end();
+});
+
 chatRoutes.delete("/sessions/:id", async (req, res) => {
   await chatService.deleteSession(req.userId, idSchema.parse(req.params.id));
   res.status(204).end();

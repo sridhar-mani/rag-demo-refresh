@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { groupSessions } from "@/lib/group-sessions";
 import { SessionItem } from "./SessionItem";
 import { useShell } from "./ShellContext";
 
 export function SessionList() {
-  const { sessions, sessionsLoaded, sessionsError, reloadSessions, activeSessionId, renameSession, deleteSession } = useShell();
+  const { sessions, sessionsLoaded, sessionsError, reloadSessions, activeSessionId, renameSession, deleteSession, deleteAllSessions } = useShell();
+  const [clearing, setClearing] = useState<"idle" | "confirm" | "busy">("idle");
   const groups = useMemo(() => groupSessions(sessions), [sessions]);
 
   if (!sessionsLoaded) {
@@ -36,6 +37,28 @@ export function SessionList() {
 
   return (
     <div className="space-y-4 pt-2">
+      <div className="px-3">
+        {clearing === "idle" ? (
+          <button onClick={() => setClearing("confirm")} className="text-xs font-medium text-red-600 hover:underline dark:text-red-400">
+            Clear all chats
+          </button>
+        ) : (
+          <div className="flex items-center gap-2 rounded-lg bg-red-50 px-2 py-1.5 text-xs dark:bg-red-950/40">
+            <span className="flex-1 text-red-800 dark:text-red-200">Delete all {sessions.length} chats?</span>
+            <button
+              disabled={clearing === "busy"}
+              onClick={async () => {
+                setClearing("busy");
+                try { await deleteAllSessions(); } finally { setClearing("idle"); }
+              }}
+              className="rounded bg-red-600 px-2 py-0.5 font-medium text-white disabled:opacity-60"
+            >
+              {clearing === "busy" ? "…" : "Delete all"}
+            </button>
+            <button onClick={() => setClearing("idle")} className="rounded px-2 py-0.5 hover:bg-zinc-200 dark:hover:bg-zinc-700">Cancel</button>
+          </div>
+        )}
+      </div>
       {groups.map((g) => (
         <section key={g.label} aria-label={g.label}>
           <h2 className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-zinc-500">{g.label}</h2>

@@ -15,68 +15,88 @@ services:
       interval: 5s
       retries: 10
 
-  # Embedding model served by vLLM (OpenAI-compatible /v1/embeddings).
-  # Pick the hardware with COMPOSE_PROFILES in .env: "cpu" (default) or "gpu".
-  # Both services share the network alias "embeddings", so the backend never changes.
-  vllm-cpu:
+  # ---- Models, served by llama.cpp (OpenAI-compatible). Pick hardware with COMPOSE_PROFILES=cpu|gpu. ----
+  # Both variants share a network alias, so the backend never changes. Models download on first start
+  # into the llama-cache volume. For high-concurrency production, serve the same models with vLLM instead.
+  embeddings-cpu: &embeddings
     profiles: ["cpu"]
-    image: vllm/vllm-openai-cpu:v0.35.0
+    image: ghcr.io/ggml-org/llama.cpp:server
     command: >
-      --model ${EMBEDDINGS_MODEL:-Qwen/Qwen3-Embedding-0.6B}
-      --runner pooling
-      --max-model-len ${EMBEDDINGS_MAX_LEN:-2048}
-      --port 8000
-    shm_size: 4g
+      -hf Qwen/Qwen3-Embedding-0.6B-GGUF:Q8_0 --embeddings --pooling last
+      --host 0.0.0.0 --port 8080 -c 8192 -ub 2048 -b 2048
+    environment:
+      LLAMA_CACHE: /cache
     volumes:
-      - hf-cache:/root/.cache/huggingface
+      - llama-cache:/cache
     networks:
       default:
         aliases: [embeddings]
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
       interval: 10s
-      retries: 60
-      start_period: 60s
+      retries: 90
+      start_period: 30s
 
-  vllm-gpu:
+  embeddings-gpu:
+    <<: *embeddings
     profiles: ["gpu"]
-    image: vllm/vllm-openai:v0.35.0
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
     command: >
-      --model ${EMBEDDINGS_MODEL:-Qwen/Qwen3-Embedding-0.6B}
-      --runner pooling
-      --max-model-len ${EMBEDDINGS_MAX_LEN:-2048}
-      --gpu-memory-utilization ${EMBEDDINGS_GPU_UTIL:-0.5}
-      --port 8000
-    ipc: host
-    volumes:
-      - hf-cache:/root/.cache/huggingface
+      -hf Qwen/Qwen3-Embedding-0.6B-GGUF:Q8_0 --embeddings --pooling last
+      --host 0.0.0.0 --port 8080 -c 8192 -ub 2048 -b 2048 -ngl 99
     deploy:
       resources:
         reservations:
           devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
+            - { driver: nvidia, count: 1, capabilities: [gpu] }
+
+  llm-cpu: &llm
+    profiles: ["cpu"]
+    image: ghcr.io/ggml-org/llama.cpp:server
+    command: >
+      -hf unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M --alias qwen3-4b-instruct
+      --host 0.0.0.0 --port 8080 -c 8192
+    environment:
+      LLAMA_CACHE: /cache
+    volumes:
+      - llama-cache:/cache
     networks:
       default:
-        aliases: [embeddings]
+        aliases: [llm]
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
       interval: 10s
-      retries: 60
-      start_period: 60s
+      retries: 120
+      start_period: 30s
+
+  llm-gpu:
+    <<: *llm
+    profiles: ["gpu"]
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    command: >
+      -hf unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M --alias qwen3-4b-instruct
+      --host 0.0.0.0 --port 8080 -c 8192 -ngl 99
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - { driver: nvidia, count: 1, capabilities: [gpu] }
 
   backend:
     build: { context: ., dockerfile: backend/Dockerfile }
     environment:
       PORT: 4000
+      NODE_ENV: production
       DATABASE_URL: postgres://${POSTGRES_USER:-virallens}:${POSTGRES_PASSWORD:-change-me}@db:5432/${POSTGRES_DB:-virallens}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
-      LLM_BASE_URL: ${LLM_BASE_URL:-https://integrate.api.nvidia.com/v1}
-      LLM_API_KEY: ${LLM_API_KEY:?set LLM_API_KEY in .env}
-      LLM_MODEL: ${LLM_MODEL:-meta/llama-3.3-70b-instruct}
-      EMBEDDINGS_URL: http://embeddings:8000/v1
-      EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-Qwen/Qwen3-Embedding-0.6B}
+      # Answer model: default is the local llama.cpp service. For a hosted model set all three in .env.
+      LLM_BASE_URL: ${COMPOSE_LLM_BASE_URL:-http://llm:8080/v1}
+      LLM_API_KEY: ${COMPOSE_LLM_API_KEY:-}
+      LLM_MODEL: ${COMPOSE_LLM_MODEL:-qwen3-4b-instruct}
+      EMBEDDINGS_URL: http://embeddings:8080/v1
+      EMBEDDINGS_MODEL: Qwen3-Embedding-0.6B
+      # Optional PaddleOCR-VL server for scanned pages, e.g. http://paddleocr:8080/v1
+      PADDLE_VLM_URL: ${PADDLE_VLM_URL:-}
     depends_on:
       db:
         condition: service_healthy
@@ -100,4 +120,4 @@ services:
 
 volumes:
   pgdata:
-  hf-cache:
+  llama-cache:

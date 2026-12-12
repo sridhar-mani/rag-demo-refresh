@@ -1,3 +1,4 @@
+import { TablePreview } from "@/components/inspector/TablePreview";
 import type { Citation } from "@/lib/types";
 
 type Props = { index: number; citation: Citation; onOpen: (c: Citation) => void };
@@ -16,7 +17,13 @@ export function CitationCard({ index, citation: c, onOpen }: Props) {
           </span>
         )}
       </p>
-      <p className="mt-1 italic text-zinc-600 dark:text-zinc-400">“{c.snippet}”</p>
+      {c.snippet.startsWith("|") ? (
+        <div className="mt-2">
+          <TablePreview text={c.snippet} />
+        </div>
+      ) : (
+        <p className="mt-1 italic text-zinc-600 dark:text-zinc-400">“{c.snippet}”</p>
+      )}
       <button onClick={() => onOpen(c)} className="mt-2 text-xs text-indigo-600 hover:underline">
         View in document
       </button>

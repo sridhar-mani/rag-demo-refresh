@@ -54,7 +54,7 @@ export type ParsedPdf = { pages: number; blocks: Block[]; emptyPages: number[] }
 
 /** Text-layer extraction with layout heuristics: headings, tables, lists, captions, footnotes. */
 export async function parsePdf(data: Uint8Array): Promise<ParsedPdf> {
-  const pdf = await getDocumentProxy(data);
+  const pdf = await getDocumentProxy(data.slice()); // pdf.js takes ownership of the buffer it is given
   const perPage: Line[][] = [];
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);

@@ -21,6 +21,12 @@ Rules:
 - Respond with ONLY a JSON object: {"grounded": boolean, "answer": string, "citations": number[]}
   where "citations" lists the excerpt numbers you actually used.`;
 
+/** Tables are shown whole (cut mid-row they would be misleading); prose is shortened. */
+function snippetOf(h: Hit): string {
+  const max = h.type === "table" ? 1500 : 320;
+  return h.text.length > max ? `${h.text.slice(0, max)}…` : h.text;
+}
+
 function formatExcerpts(hits: Hit[]): string {
   return hits
     .map((h, i) => `[${i + 1}] ${h.documentName} (v${h.version}), page ${h.page}${h.headingPath.length ? `, section: ${h.headingPath.join(" > ")}` : ""}\n<<<\n${h.text}\n>>>`)
@@ -70,7 +76,7 @@ export const chatService = {
         const h = hits[n - 1];
         return {
           chunkId: h.chunkId, documentId: h.documentId, documentName: h.documentName, version: h.version, page: h.page,
-          snippet: h.text.length > 320 ? `${h.text.slice(0, 320)}…` : h.text, ...(h.edited ? { edited: true } : {}),
+          snippet: snippetOf(h), ...(h.edited ? { edited: true } : {}),
         };
       }),
     };
